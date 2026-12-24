@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function inChat(id) { return signedIn() && request.auth.uid in id.split('_'); }
+    match /users/{uid} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.phone == request.auth.token.phone_number;
+    }
+    match /phones/{phone} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && request.auth.token.phone_number == phone
+        && request.resource.data.uid == request.auth.uid;
+    }
+    match /chats/{chatId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create, update: if inChat(chatId)
+        && request.resource.data.members == chatId.split('_');
+      match /messages/{messageId} {
+        allow read: if inChat(chatId);
+        allow create: if inChat(chatId) && request.resource.data.from == request.auth.uid;
+      }
+    }
+  }
+}

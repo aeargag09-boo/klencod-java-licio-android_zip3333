@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Licio</title>
+<style>
+:root{--bg:#eef4fc;--panel:#fff;--fg:#14213a;--mute:#607089;--accent:#1565d8;--on:#fff;--mine:#d3e6ff;--line:#dbe5f3;--bad:#c62828}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1320;--panel:#132033;--fg:#eaf1fc;--mute:#9db0ca;--accent:#5aa2ff;--on:#06182f;--mine:#153d6f;--line:#24364f;--bad:#ff8a80;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+.view{height:100%;display:flex;flex-direction:column;max-width:560px;margin:auto}
+.center{justify-content:center;gap:12px;padding:24px;text-align:center;overflow-y:auto}
+h1{margin:0;font-size:42px;color:var(--accent)}p{margin:0}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+input,select{width:100%;min-width:0;border:1px solid var(--line);border-radius:24px;padding:11px 16px;background:var(--panel)}
+.ltr{direction:ltr;text-align:center}
+.btn{background:var(--accent);color:var(--on);border-radius:24px;padding:11px 20px;font-weight:700}
+.btn:disabled{opacity:.5}
+.alt{border:1px solid var(--line);border-radius:24px;padding:11px;background:var(--panel)}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.bar b{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:19px}
+.scroll{flex:1;min-height:0;overflow-y:auto}
+.row{display:flex;gap:12px;width:100%;align-items:center;padding:12px 16px;text-align:start;border-bottom:1px solid var(--line)}
+.row div{min-width:0}.row small{display:block;color:var(--mute);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.av{width:46px;height:46px;border-radius:50%;background:var(--accent);color:var(--on);display:grid;place-items:center;font-weight:700;flex:none;object-fit:cover}
+.big{width:96px;height:96px;font-size:38px;margin:auto}
+.search{display:flex;gap:8px;padding:10px 12px}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+#msgs{padding:12px;display:flex;flex-direction:column;gap:7px}
+.m{max-width:82%;padding:8px 12px;border-radius:14px;background:var(--panel);align-self:flex-end;overflow-wrap:anywhere}
+.m.me{background:var(--mine);align-self:flex-start}
+.m a{color:var(--accent)}.m img{display:block;max-width:100%;max-height:260px;border-radius:9px}
+.m audio{width:230px;max-width:100%}.m time{display:block;font-size:11px;color:var(--mute)}
+.tools,#picker{display:flex;flex-wrap:wrap;gap:8px;padding:8px 10px 0;background:var(--panel)}
+.tools button,#picker button{border:1px solid var(--line);border-radius:18px;padding:5px 12px}
+form.compose{display:flex;gap:8px;padding:8px 10px 10px;background:var(--panel)}
+#mic{width:48px;height:48px;border-radius:50%;background:var(--accent);color:var(--on);flex:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#mic.on{background:var(--bad);transform:scale(1.25)}
+#splash{position:fixed;inset:0;z-index:9;background:#5a3fe0 url(splash.jpg) center/cover}
+#welcome{max-width:none;background:#5a2ee0;align-items:center;justify-content:center}
+.art{position:relative;width:min(100vw,calc(100vh * 941 / 1672));aspect-ratio:941/1672;background:url(welcome.jpg) center/100% 100%}
+.art button{position:absolute;left:8%;width:84%;height:7.6%;border-radius:40px}
+#wPhone{top:69.6%}#google{top:79.1%}#wNew{top:89.5%;height:5%}
+#country{color:var(--fg)}
+#searchForm{flex-wrap:wrap}#searchForm select{flex-basis:100%}#searchForm input{flex:1;width:auto}
+#peerPic .av{width:40px;height:40px}
+#toast{position:fixed;inset:auto 16px 90px;margin:auto;max-width:420px;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;text-align:center;z-index:5}
+</style>
+</head>
+<body>
+<div id="splash"></div>
+<section id="welcome" class="view">
+<div class="art">
+<button id="wPhone" aria-label="تسجيل برقم الهاتف"></button>
+<button id="google" aria-label="تسجيل الدخول بواسطة Google"></button>
+<button id="wNew" aria-label="إنشاء حساب جديد"></button>
+</div>
+</section>
+
+<section id="auth" class="view center" hidden>
+<h1>Licio</h1>
+<p id="authTitle">سجّل الدخول برقم هاتفك</p>
+<select id="country" aria-label="البلد"></select>
+<input id="phone" class="ltr" type="tel" placeholder="91 234 5678" aria-label="رقم الهاتف">
+<button class="btn" id="send">إرسال رمز التحقق</button>
+<div id="codeBox" hidden>
+<input id="code" class="ltr" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="الرمز من 6 أرقام">
+<p></p>
+<button class="btn" id="verify">تأكيد الرمز</button>
+</div>
+<button id="leave">رجوع</button>
+</section>
+
+<section id="profile" class="view center" hidden>
+<p>إعداد حسابك</p>
+<div id="avatarPreview" class="av big">+</div>
+<button class="alt" id="avatarCam">📷 التقاط صورة</button>
+<button class="alt" id="pickAvatar">🖼️ صورة من الملفات</button>
+<input id="username" maxlength="30" placeholder="اسم المستخدم">
+<button class="btn" id="save">حفظ ودخول</button>
+<input type="file" id="avatarFile" accept="image/*" hidden>
+<input type="file" id="avatarShot" accept="image/*" capture="user" hidden>
+</section>
+
+<section id="home" class="view" hidden>
+<div class="bar"><b>Licio</b><button id="edit">⚙️ حسابي</button><button id="logout">خروج</button></div>
+<form class="search" id="searchForm"><select id="qCountry" aria-label="بلد صديقك"></select><input id="query" class="ltr" type="tel" placeholder="رقم صديقك"><button class="btn">بحث</button></form>
+<div class="scroll"><div id="found"></div><div id="chats"></div></div>
+</section>
+
+<section id="chat" class="view" hidden>
+<div class="bar"><button id="back" aria-label="رجوع">➜</button><span id="peerPic"></span><b id="peerName"></b></div>
+<div id="msgs" class="scroll"></div>
+<div id="picker" hidden></div>
+<div class="tools">
+<button type="button" data-input="camera">📷 كاميرا</button>
+<button type="button" data-input="gallery">🖼️ الصور</button>
+<button type="button" data-input="doc">📎 ملف</button>
+<button type="button" id="gameBtn">🎮 لعبة</button>
+</div>
+<form class="compose" id="compose">
+<input id="text" placeholder="اكتب رسالة" autocomplete="off" maxlength="4000">
+<button class="btn">إرسال</button>
+<button type="button" id="mic" aria-label="اضغط مطولاً للتسجيل">🎤</button>
+</form>
+<input type="file" id="camera" accept="image/*" capture="environment" hidden>
+<input type="file" id="gallery" accept="image/*" hidden>
+<input type="file" id="doc" hidden>
+</section>
+<div id="toast" role="status" hidden></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const show=id=>document.querySelectorAll(".view").forEach(v=>v.hidden=v.id!==id);
+let toastTimer;
+function toast(t){$("toast").textContent=t;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,4000)}
+const fail=e=>{console.error(e);toast(({
+ "auth/invalid-verification-code":"الرمز غير صحيح",
+ "auth/code-expired":"انتهت صلاحية الرمز، أرسل رمزاً جديداً",
+ "auth/credential-already-in-use":"هذا الرقم مربوط بحساب آخر. اخرج وادخل برقم الهاتف",
+ "permission-denied":"رفض الخادم العملية، تأكد من نشر قواعد الحماية",
+ "storage/unauthorized":"رفض الخادم الملف"
+}[e.code])||("حدث خطأ: "+(e.message||e)))};
+const dials="LY218 EG20 TN216 DZ213 MA212 SD249 MR222 SA966 AE971 QA974 KW965 BH973 OM968 YE967 IQ964 SY963 JO962 LB961 PS970 TR90 IR98 SO252 DJ253 KM269 SS211 TD235 NE227 ML223 NG234 GH233 SN221 GM220 GN224 GW245 CI225 BF226 TG228 BJ229 LR231 SL232 CM237 CF236 CV238 ST239 GQ240 GA241 CG242 CD243 AO244 SC248 RW250 ET251 KE254 TZ255 UG256 BI257 MZ258 ZM260 MG261 ZW263 NA264 MW265 LS266 BW267 SZ268 ZA27 ER291 MU230 US1 CA1 MX52 GT502 BZ501 SV503 HN504 NI505 CR506 PA507 HT509 CU53 DO1809 JM1876 TT1868 BS1242 BB1246 AG1268 DM1767 GD1473 KN1869 LC1758 VC1784 PR1787 BR55 AR54 CL56 CO57 PE51 VE58 EC593 BO591 PY595 UY598 GY592 SR597 GB44 IE353 FR33 DE49 IT39 ES34 PT351 NL31 BE32 LU352 CH41 AT43 DK45 SE46 NO47 FI358 IS354 PL48 CZ420 SK421 HU36 RO40 BG359 GR30 CY357 MT356 AL355 MK389 RS381 ME382 BA387 HR385 SI386 XK383 MD373 UA380 BY375 RU7 LT370 LV371 EE372 MC377 AD376 SM378 LI423 GE995 AM374 AZ994 KZ7 UZ998 TM993 TJ992 KG996 AF93 PK92 IN91 BD880 LK94 NP977 BT975 MV960 MM95 TH66 LA856 KH855 VN84 MY60 SG65 ID62 PH63 BN673 TL670 CN86 HK852 MO853 TW886 JP81 KR82 KP850 MN976 AU61 NZ64 PG675 FJ679 SB677 VU678 WS685 TO676 KI686 TV688 NR674 PW680 FM691 MH692".split(" ").map(x=>[x.slice(0,2),x.slice(2)]);
+const names=new Intl.DisplayNames(["ar"],{type:"region"});
+const flag=c=>String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0)));
+for(const id of ["country","qCountry"]){
+ dials.forEach(([c,d])=>{const o=el("option",null,flag(c)+" "+names.of(c)+" \u2066+"+d+"\u2069");o.value=c;$(id).append(o)});
+ $(id).value="LY";
+}
+const digits=v=>v.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[\s()-]/g,"");
+function phoneOf(v,country){
+ let p=digits(v);
+ if(p.startsWith("00"))p="+"+p.slice(2);
+ else if(!p.startsWith("+")){if(country!=="IT")p=p.replace(/^0+/,"");p="+"+dials.find(x=>x[0]===country)[1]+p}
+ return /^\+[1-9]\d{6,14}$/.test(p)?p:null;
+}
+
+let auth,db,store,me,myProfile,peer,chatId,verificationId,avatarBlob,stopChats,stopMsgs;
+
+function loadScript(src){return new Promise((ok,no)=>{const s=el("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("تحقق من الإنترنت ثم أعد فتح التطبيق"));document.head.append(s)})}
+async function start(){
+ const raw=window.Native?Native.config():"";
+ if(!raw){show("welcome");return}
+ try{
+  for(const n of ["app","auth","firestore","storage"])await loadScript("https://www.gstatic.com/firebasejs/10.14.1/firebase-"+n+"-compat.js");
+  const c=JSON.parse(raw);c.authDomain=c.projectId+".firebaseapp.com";
+  firebase.initializeApp(c);auth=firebase.auth();db=firebase.firestore();store=firebase.storage();
+  auth.onAuthStateChanged(u=>route(u).catch(fail));
+ }catch(e){show("welcome");fail(e)}
+}
+async function route(u){
+ me=u;stopChats&&stopChats();stopMsgs&&stopMsgs();stopChats=stopMsgs=null;
+ $("codeBox").hidden=true;$("code").value="";
+ if(!u){show("welcome");return}
+ if(!u.phoneNumber){phoneScreen();return}
+ const snap=await db.collection("users").doc(u.uid).get();
+ myProfile=snap.exists?snap.data():null;
+ myProfile?openHome():openProfile();
+}
+
+/* الدخول */
+const ready=()=>{if(!auth)toast("التطبيق غير مربوط بالخادم بعد (google-services.json)");return !!auth};
+function phoneScreen(){
+ const linking=!!(auth&&auth.currentUser);
+ $("authTitle").textContent=linking?"أكّد رقم هاتفك لإكمال الحساب":"سجّل الدخول برقم هاتفك";
+ $("leave").textContent=linking?"خروج واستخدام حساب آخر":"رجوع";show("auth");
+}
+$("wPhone").onclick=$("wNew").onclick=phoneScreen;
+window.goBack=()=>{
+ if(!$("chat").hidden){$("back").click();return true}
+ if(!$("auth").hidden&&!(auth&&auth.currentUser)){show("welcome");return true}
+ return false;
+};
+$("send").onclick=()=>{if(!ready())return;const p=phoneOf($("phone").value,$("country").value);if(!p){toast("اختر بلدك واكتب رقمك الصحيح");return}
+ $("send").disabled=true;setTimeout(()=>$("send").disabled=false,30000);Native.sendCode(p);toast("جارٍ إرسال الرمز…")};
+async function verify(){
+ const code=$("code").value.trim();
+ if(!/^\d{6}$/.test(code)||!verificationId){toast("اكتب الرمز المكوّن من 6 أرقام");return}
+ $("verify").disabled=true;
+ try{
+  const cred=firebase.auth.PhoneAuthProvider.credential(verificationId,code);
+  if(auth.currentUser){await auth.currentUser.linkWithCredential(cred);await auth.currentUser.getIdToken(true);await route(auth.currentUser)}
+  else await auth.signInWithCredential(cred);
+ }catch(e){fail(e)}
+ $("verify").disabled=false;
+}
+$("verify").onclick=verify;
+$("google").onclick=()=>{if(ready())Native.google()};
+window.onNative=(type,value)=>{
+ if(type==="sent"){verificationId=value;$("codeBox").hidden=false;toast("أرسلنا رمزاً في رسالة SMS")}
+ else if(type==="code"){$("code").value=value;if(verificationId)verify()}
+ else if(type==="google")auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(value)).catch(fail);
+ else{$("send").disabled=false;toast(value)}
+};
+
+/* الحساب */
+function avatar(url,name,cls){
+ if(url){const i=el("img","av"+(cls||""));i.src=url;i.alt="";return i}
+ return el("span","av"+(cls||""),(name||"?")[0]);
+}
+function preview(url){const n=avatar(url,"+"," big");n.id="avatarPreview";$("avatarPreview").replaceWith(n)}
+function openProfile(){
+ avatarBlob=null;$("username").value=myProfile?myProfile.name:(me.displayName||"");preview(myProfile&&myProfile.photo);show("profile");
+}
+function shrink(file,max){return new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(file);
+ i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=el("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);
+  c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(new Error("تعذر قراءة الصورة")),"image/jpeg",0.85)};
+ i.onerror=()=>no(new Error("تعذر قراءة الصورة"));i.src=u})}
+$("pickAvatar").onclick=()=>$("avatarFile").click();
+$("avatarCam").onclick=()=>$("avatarShot").click();
+$("avatarFile").onchange=$("avatarShot").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+ try{avatarBlob=await shrink(f,512);preview(URL.createObjectURL(avatarBlob))}catch(e){fail(e)}};
+$("save").onclick=async()=>{
+ const name=$("username").value.trim();if(name.length<2){toast("اكتب اسم المستخدم");return}
+ $("save").disabled=true;
+ try{
+  let photo=(myProfile&&myProfile.photo)||"";
+  if(avatarBlob){const r=store.ref("avatars/"+me.uid);await r.put(avatarBlob,{contentType:"image/jpeg"});photo=await r.getDownloadURL()}
+  myProfile={name,photo,phone:me.phoneNumber};
+  const batch=db.batch();
+  batch.set(db.collection("users").doc(me.uid),myProfile);
+  batch.set(db.collection("phones").doc(me.phoneNumber),{uid:me.uid});
+  await batch.commit();openHome();
+ }catch(e){fail(e)}
+ $("save").disabled=false;
+};
+
+/* المحادثات والبحث */
+function userRow(u,sub,onclick){const b=el("button","row"),d=el("div");d.append(el("strong",null,u.name),el("small",null,sub));b.append(avatar(u.photo,u.name),d);b.onclick=onclick;return b}
+function openHome(){
+ show("home");$("found").replaceChildren();
+ if(stopChats)return;
+ $("chats").replaceChildren(el("p","empty","جارٍ التحميل…"));
+ stopChats=db.collection("chats").where("members","array-contains",me.uid).onSnapshot(async q=>{
+  try{
+   const list=q.docs.map(d=>d.data()).sort((a,b)=>b.at-a.at);
+   const rows=await Promise.all(list.map(async c=>{
+    const id=c.members.find(x=>x!==me.uid),s=await db.collection("users").doc(id).get();
+    if(!s.exists)return null;const u={...s.data(),uid:id};return userRow(u,c.last,()=>openChat(u))}));
+   $("chats").replaceChildren(...rows.filter(Boolean));
+   if(!$("chats").children.length)$("chats").append(el("p","empty","لا توجد محادثات بعد. ابحث عن صديقك برقم هاتفه."));
+  }catch(e){fail(e)}
+ },fail);
+}
+$("searchForm").onsubmit=async e=>{e.preventDefault();
+ const p=phoneOf($("query").value,$("qCountry").value);if(!p){toast("اكتب رقم الهاتف كاملاً");return}
+ if(p===me.phoneNumber){toast("هذا رقمك أنت");return}
+ try{
+  const hit=await db.collection("phones").doc(p).get();
+  const s=hit.exists&&await db.collection("users").doc(hit.data().uid).get();
+  if(!s||!s.exists){$("found").replaceChildren(el("p","empty","لا يوجد حساب بهذا الرقم. اطلب من صديقك تنزيل Licio والتسجيل."));return}
+  const u={...s.data(),uid:hit.data().uid};
+  $("found").replaceChildren(userRow(u,"اضغط لبدء المحادثة",()=>openChat(u)));
+ }catch(err){fail(err)}
+};
+$("edit").onclick=openProfile;
+$("logout").onclick=()=>auth.signOut();
+$("leave").onclick=()=>auth&&auth.currentUser?auth.signOut():show("welcome");
+
+/* المحادثة */
+function openChat(u){
+ peer=u;chatId=[me.uid,u.uid].sort().join("_");$("peerName").textContent=u.name;$("peerPic").replaceChildren(avatar(u.photo,u.name));$("picker").hidden=true;$("msgs").replaceChildren();show("chat");
+ stopMsgs&&stopMsgs();
+ stopMsgs=db.collection("chats").doc(chatId).collection("messages").orderBy("at").limitToLast(100).onSnapshot(q=>{
+  $("msgs").replaceChildren(...q.docs.map(d=>bubble(d.data())));$("msgs").scrollTop=$("msgs").scrollHeight;
+ },fail);
+}
+$("back").onclick=()=>{stopRecording(false);stopMsgs&&stopMsgs();stopMsgs=null;openHome()};
+function link(url,text){const a=el("a",null,text);a.href=url;a.target="_blank";a.rel="noopener";return a}
+function bubble(m){
+ const d=el("div","m"+(m.from===me.uid?" me":""));
+ if(m.type==="image"){const i=el("img");i.src=m.url;i.alt=m.name;d.append(i)}
+ else if(m.type==="audio"){const a=el("audio");a.controls=true;a.preload="metadata";a.src=m.url;d.append(a)}
+ else if(m.type==="file")d.append(link(m.url,"📎 "+m.name+" (تنزيل)"));
+ else if(m.type==="game"){const g=games.find(x=>x[1]===m.game);if(g)d.append(el("strong",null,"🎮 "+g[0]),el("br"),link("https://play.google.com/store/apps/details?id="+g[1],"تنزيل من Google Play"))}
+ else String(m.text).split(/(https?:\/\/\S+)/).forEach((s,i)=>d.append(i%2?link(s,s):s));
+ d.append(el("time",null,new Date(m.at).toLocaleTimeString("ar-LY",{hour:"2-digit",minute:"2-digit"})));
+ return d;
+}
+async function post(to,other,msg,last){
+ const ref=db.collection("chats").doc(to),at=Date.now();
+ await ref.set({members:[me.uid,other].sort(),last,at});
+ await ref.collection("messages").add({...msg,from:me.uid,at});
+}
+$("compose").onsubmit=e=>{e.preventDefault();const t=$("text").value.trim();if(!t)return;$("text").value="";
+ post(chatId,peer.uid,{type:"text",text:t},t.slice(0,60)).catch(err=>{$("text").value=t;fail(err)})};
+async function upload(blob,name,type){
+ const to=chatId,other=peer.uid;
+ if(blob.size>=100*1024*1024){toast("الحد الأقصى للملف 100 ميجابايت");return}
+ try{
+  const r=store.ref("chats/"+to+"/"+Date.now()+"_"+name.replace(/[^\w.\u0600-\u06ff-]/g,"_"));
+  const task=r.put(blob,{contentType:blob.type||"application/octet-stream"});
+  task.on("state_changed",s=>toast("جارٍ الرفع "+Math.round(100*s.bytesTransferred/(s.totalBytes||1))+"%"),()=>{});
+  await task;
+  await post(to,other,{type,name,url:await r.getDownloadURL()},{image:"📷 صورة",audio:"🎤 رسالة صوتية",file:"📎 "+name}[type]);
+  toast("تم الإرسال");
+ }catch(e){fail(e)}
+}
+document.querySelectorAll("[data-input]").forEach(b=>b.onclick=()=>$(b.dataset.input).click());
+["camera","gallery","doc"].forEach(id=>$(id).onchange=()=>{const f=$(id).files[0];$(id).value="";if(f)upload(f,f.name||"photo.jpg",id==="doc"?"file":"image")});
+
+const games=[["Subway Surfers","com.kiloo.subwaysurf"],["Candy Crush Saga","com.king.candycrushsaga"],["Clash of Clans","com.supercell.clashofclans"],["PUBG Mobile","com.tencent.ig"],["Free Fire","com.dts.freefireth"]];
+games.forEach(g=>{const b=el("button",null,g[0]);b.type="button";b.onclick=()=>{$("picker").hidden=true;post(chatId,peer.uid,{type:"game",game:g[1]},"🎮 "+g[0]).catch(fail)};$("picker").append(b)});
+$("gameBtn").onclick=()=>$("picker").hidden=!$("picker").hidden;
+
+/* التسجيل الصوتي: اضغط مطولاً، واترك للإرسال */
+let holding=false,recorder=null,startedAt=0,sendIt=false;
+async function startRecording(){
+ if(holding||recorder)return;holding=true;$("mic").classList.add("on");
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  if(!holding){stream.getTracks().forEach(t=>t.stop());toast("اضغط مطولاً للتسجيل");return}
+  const parts=[],r=new MediaRecorder(stream),dest={name:"voice.webm"};
+  r.ondataavailable=e=>parts.push(e.data);
+  r.onstop=()=>{stream.getTracks().forEach(t=>t.stop());recorder=null;
+   if(!sendIt)return;
+   if(Date.now()-startedAt<700){toast("التسجيل قصير، استمر بالضغط");return}
+   upload(new Blob(parts,{type:r.mimeType}),dest.name,"audio")};
+  recorder=r;startedAt=Date.now();r.start();toast("جارٍ التسجيل… اترك الزر للإرسال");
+ }catch(e){holding=false;$("mic").classList.remove("on");toast("اسمح لـ Licio باستخدام الميكروفون")}
+}
+function stopRecording(send){
+ if(!holding&&!recorder)return;holding=false;sendIt=send;$("mic").classList.remove("on");
+ if(recorder&&recorder.state==="recording")recorder.stop();
+}
+$("mic").onpointerdown=e=>{e.preventDefault();$("mic").setPointerCapture(e.pointerId);startRecording()};
+$("mic").onpointerup=()=>stopRecording(true);
+$("mic").onpointercancel=()=>stopRecording(false);
+$("mic").oncontextmenu=e=>e.preventDefault();
+setTimeout(()=>$("splash").remove(),1600);
+start();
+</script>
+</body>
+</html>
